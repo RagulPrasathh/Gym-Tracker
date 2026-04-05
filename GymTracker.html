@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>Gym Tracker</title>
+  <style>
+    canvas {
+  max-width: 400px;
+  margin: 20px auto;
+    }
+
+    body {
+  background: radial-gradient(circle at top, #1a1a1a, #0f0f0f);
+  color: white;
+  font-family: 'Segoe UI', sans-serif;
+  text-align: center;
+}
+
+    input {
+  padding: 12px;
+  margin: 6px;
+  border-radius: 10px;
+  border: none;
+  background: #1c1c1c;
+  color: white;
+  width: 220px;
+}
+
+    button {
+  background: linear-gradient(135deg, #00ff99, #00ccff);
+  color: black;
+  font-weight: bold;
+  padding: 10px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+  border: none;
+  transition: 0.2s;
+}
+
+button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 15px #00ff99;
+}
+
+    .card {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  margin: 15px auto;
+  padding: 15px;
+  width: 320px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 0 20px rgba(0,255,153,0.1);
+}
+
+#streak {
+  margin-bottom: 20px;
+  font-size: 20px;
+  color: #00ff99;
+}
+
+h1 {
+  font-size: 32px;
+  letter-spacing: 1px;
+}
+
+.container {
+  max-width: 400px;
+  margin: auto;
+  padding: 20px;
+}
+
+.inputs {
+  margin: 20px 0;
+}
+
+select {
+  padding: 10px;
+  border-radius: 10px;
+  margin: 10px;
+  background: #1c1c1c;
+  color: white;
+  border: none;
+}
+
+canvas {
+  margin: 20px 0;
+}
+
+.nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: #111;
+  display: flex;
+  justify-content: space-around;
+  padding: 10px 0;
+  border-top: 1px solid #222;
+}
+
+.nav button {
+  background: none;
+  color: #aaa;
+  font-size: 20px;
+}
+
+.nav button.active {
+  color: #00ff99;
+  transform: scale(1.2);
+}
+  </style>
+</head>
+
+<body>
+
+ <div class="container">
+
+  <h1>Gym Tracker 💪</h1>
+  <h2 id="streak">🔥 0 Day Streak</h2>
+
+  <select id="filter" onchange="drawChart()"></select>
+  <canvas id="chart"></canvas>
+
+  <div class="inputs">
+    <input id="exercise" placeholder="Exercise"><br>
+    <input id="weight" placeholder="Weight (kg)" type="number"><br>
+    <input id="reps" placeholder="Reps" type="number"><br>
+
+    <button onclick="saveWorkout()">Save</button>
+    <button onclick="clearAll()">Clear All</button>
+  </div>
+<button onclick="location.href='history.html'">View History</button>
+</div>
+
+  <script>
+    let workouts = JSON.parse(localStorage.getItem("workouts")) || [];
+let lastDate = localStorage.getItem("lastDate");
+let streak = parseInt(localStorage.getItem("streak")) || 0;
+
+function updateStreak() {
+  const today = new Date().toDateString();
+
+  if (!lastDate) {
+    streak = 1;
+  } else {
+    const last = new Date(lastDate);
+    const diff = (new Date(today) - last) / (1000 * 60 * 60 * 24);
+
+    if (diff === 1) {
+      streak += 1;
+    } else if (diff > 1) {
+      streak = 1;
+    }
+  }
+
+  localStorage.setItem("lastDate", today);
+  localStorage.setItem("streak", streak);
+
+  document.getElementById("streak").innerText = `🔥 ${streak} Day Streak`;
+}
+    function saveWorkout() {
+      const exercise = document.getElementById("exercise").value;
+      const weight = parseInt(document.getElementById("weight").value);
+const reps = parseInt(document.getElementById("reps").value);
+
+      if (!exercise || !weight || !reps) {
+        alert("Fill everything");
+        return;
+      }
+
+      let feedback = "";
+
+const previousWorkouts = workouts.filter(w => w.exercise === exercise);
+
+if (previousWorkouts.length > 0) {
+  const best = Math.max(...previousWorkouts.map(w => w.weight));
+
+  if (weight > best) {
+    feedback = "NEW RECORD 🏆";
+  } else {
+    const last = previousWorkouts[previousWorkouts.length - 1];
+    const weightDiff = weight - last.weight;
+
+    if (weightDiff > 0) {
+      feedback = `+${weightDiff}kg 🔥`;
+    } else if (weightDiff < 0) {
+      feedback = `${weightDiff}kg 📉`;
+    } else {
+      feedback = "No progress";
+    }
+  }
+}
+
+const workout = {
+  exercise,
+  weight,
+  reps,
+  feedback
+};
+
+      workouts.push(workout);
+      localStorage.setItem("workouts", JSON.stringify(workouts));
+
+      render();
+      updateFilter();
+      drawChart();
+      updateStreak();
+      document.getElementById("exercise").value = "";
+      document.getElementById("weight").value = "";
+      document.getElementById("reps").value = "";
+    }
+
+    function deleteWorkout(index) {
+  workouts.splice(index, 1);
+  localStorage.setItem("workouts", JSON.stringify(workouts));
+  render();
+}
+
+function render() {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  workouts.forEach((w, index) => {
+    list.innerHTML += `
+      <div class="card">
+        ${w.exercise} - ${w.weight}kg x ${w.reps}
+<br>
+${w.feedback || ""}
+        <br><br>
+        <button onclick="deleteWorkout(${index})">Delete</button>
+      </div>
+    `;
+  });
+}       
+
+
+let chart;
+
+function drawChart() {
+    
+  const ctx = document.getElementById("chart").getContext("2d");
+
+const selected = document.getElementById("filter").value;
+
+const filtered = workouts.filter(w => w.exercise === selected);
+
+const labels = filtered.map((_, i) => i + 1);
+const data = filtered.map(w => w.weight);
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "",
+        data: data,
+        borderWidth: 3,
+        tension: 0.4, // smooth curve
+        pointRadius: 4,
+        fill: true,
+        backgroundColor: "rgba(0,255,153,0.1)",
+        borderColor: "#00ff99"
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: "#aaa" }
+        },
+        y: {
+          grid: { color: "#222" },
+          ticks: { color: "#aaa" }
+        }
+      }
+    }
+  });
+  
+}
+function updateFilter() {
+  const filter = document.getElementById("filter");
+
+  const exercises = [...new Set(workouts.map(w => w.exercise))];
+
+  filter.innerHTML = "";
+
+  exercises.forEach(ex => {
+    filter.innerHTML += `<option value="${ex}">${ex}</option>`;
+  });
+
+  // ✅ FORCE select first option
+  if (exercises.length > 0) {
+    filter.value = exercises[0];
+  }
+}
+    updateFilter();
+    render();
+    drawChart();
+    document.getElementById("streak").innerText = `🔥 ${streak} Day Streak`;
+  </script>
+<div class="nav">
+  <button class="active" onclick="location.href='GymTracker.html'">🏠</button>
+  <button onclick="location.href='history.html'">📜</button>
+</div>
+  <button style="color:#00ff99">🏠</button>
+</body>
+</html>
